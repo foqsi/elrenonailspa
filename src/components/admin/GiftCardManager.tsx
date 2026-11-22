@@ -567,7 +567,7 @@ export default function GiftCardManager() {
               Lookup Gift Card
             </h3>
             <p className="text-sm text-gray-500 mb-5">
-              Scan a customer's QR code or enter their gift card code manually.
+              Scan a customer&apos;s QR code or enter their gift card code manually.
             </p>
 
             {scanning ? (

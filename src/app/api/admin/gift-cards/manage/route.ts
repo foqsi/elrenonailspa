@@ -41,7 +41,7 @@ export async function GET() {
     const giftCards = cards ?? [];
     const cardIds = giftCards.map((card) => card.id);
 
-    let transactions: Array<{
+    const transactions: Array<{
       id: string;
       gift_card_id: string;
       transaction_type: string;
