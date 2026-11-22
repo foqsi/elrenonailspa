@@ -39,6 +39,7 @@ export default function Footer() {
             <li><a href="/appointment" className="hover:text-white">Appointments</a></li>
             <li><a href="/services" className="hover:text-white">Services</a></li>
             <li><a href="/gallery" className="hover:text-white">Gallery</a></li>
+            <li><a href="/gift-card" className="hover:text-white">Gift Cards</a></li>
             <li><a href="/contact" className="hover:text-white">Contact</a></li>
             <li><a href="/admin" className="hover:text-white">Admin</a></li>
           </ul>

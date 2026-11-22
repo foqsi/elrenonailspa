@@ -6,6 +6,7 @@ import {
   FaConciergeBell,
   FaUsers,
   FaBullhorn,
+  FaGift
 } from 'react-icons/fa';
 
 import GalleryUploader from '@/components/admin/GalleryUploader';
@@ -17,10 +18,11 @@ import AppointmentsViewer from '@/components/admin/AppointmentViewer';
 import CategoryEditor from '@/components/admin/CategoryEditor';
 import CustomerEditor from '@/components/admin/CustomerEditor';
 import MessagesPanel from '@/components/admin/MessagesPanel';
+import GiftCardManager from '@/components/admin/GiftCardManager';
 
-type AdminTab = 'gallery' | 'services' | 'promo' | 'customers';
+type AdminTab = 'gallery' | 'services' | 'promo' | 'customers' | 'giftcards';
 type ServicesSubTab = 'services' | 'categories';
-type CustomersSubTab = 'appointments' | 'customers' | 'messages';
+type CustomersSubTab = 'appointments' | 'customers' | 'messages' | 'giftcards';
 
 export default function AdminDashboard() {
   const [loggedIn, setLoggedIn] = useState(false);
@@ -32,17 +34,44 @@ export default function AdminDashboard() {
   const [openMenu, setOpenMenu] = useState<null | 'services' | 'customers'>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const isLoggedIn = localStorage.getItem('adminLoggedIn') === 'true';
-    if (!isLoggedIn) {
-      window.location.href = '/login';
-    } else {
+useEffect(() => {
+  let cancelled = false;
+
+  const checkSession = async () => {
+    try {
+      const response = await fetch('/api/admin/auth', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+
+      if (!response.ok) throw new Error('Session check failed');
+
+      const data = await response.json();
+
+      if (cancelled) return;
+
+      if (!data.authenticated) {
+        window.location.replace('/login');
+        return;
+      }
+
       setLoggedIn(true);
 
       const savedTab = localStorage.getItem('adminTab') as AdminTab;
       if (savedTab) setActiveTab(savedTab);
+    } catch {
+      if (!cancelled) {
+        window.location.replace('/login');
+      }
     }
-  }, []);
+  };
+
+  void checkSession();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -62,10 +91,17 @@ export default function AdminDashboard() {
     if (tab === 'customers') setCustomersSubTab('appointments');
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+  try {
+    await fetch('/api/admin/auth', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
+  } finally {
     localStorage.removeItem('adminLoggedIn');
     localStorage.removeItem('adminTab');
-    window.location.href = '/login';
+    window.location.replace('/login');
+    }
   };
 
   if (!loggedIn) {
@@ -94,7 +130,7 @@ export default function AdminDashboard() {
 
         {/* DESKTOP TABS */}
         <div className="hidden md:flex justify-center mb-4 border-b gap-1 text-sm md:text-lg">
-          {['gallery', 'services', 'promo', 'customers'].map((tab) => (
+          {['gallery', 'services', 'promo', 'customers', 'giftcards'].map((tab) => (
             <button
               key={tab}
               onClick={() => handleTabChange(tab as AdminTab)}
@@ -105,7 +141,9 @@ export default function AdminDashboard() {
             >
               {tab === 'promo'
                 ? 'Banner'
-                : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                : tab === 'giftcards'
+                  ? 'Gift Cards'
+                  : tab.charAt(0).toUpperCase() + tab.slice(1)}
             </button>
           ))}
         </div>
@@ -209,6 +247,12 @@ export default function AdminDashboard() {
             {customersSubTab === 'messages' && <MessagesPanel />}
           </section>
         )}
+
+        {activeTab === 'giftcards' && (
+          <section className="px-4">
+            <GiftCardManager />
+          </section>
+        )}
       </main>
 
       {/* MOBILE DASHBOARD */}
@@ -240,6 +284,22 @@ export default function AdminDashboard() {
         >
           <FaBullhorn className="text-xl mb-1" />
           Banner
+        </button>
+
+        {/* Gift Cards */}
+        <button
+          onClick={() => {
+            handleTabChange('giftcards');
+            setOpenMenu(null);
+          }}
+          className={`flex flex-col items-center text-xs ${
+            activeTab === 'giftcards'
+              ? 'text-red-500'
+              : 'text-gray-300'
+          }`}
+        >
+          <FaGift className="text-xl mb-1" />
+          Gift Cards
         </button>
 
         {/* Services */}
