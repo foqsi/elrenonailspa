@@ -55,11 +55,11 @@ export default function Navbar() {
             </div>
           </Link>
 
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden lg:flex items-center space-x-5">
             <NavLinks pathname={pathname} />
           </div>
 
-          <div className="hidden md:flex items-center space-x-4">
+          <div className="hidden lg:flex items-center space-x-4">
             <Link
               href="/appointment"
               className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
@@ -68,7 +68,7 @@ export default function Navbar() {
             </Link>
           </div>
 
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <button onClick={() => setIsOpen(true)} className="text-gray-700 hover:text-red-600 focus:outline-none transition-colors">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -134,6 +134,7 @@ function NavLinks({
     { href: '/services', label: 'Services', icon: 'fas fa-spa' },
     { href: '/gallery', label: 'Gallery', icon: 'fas fa-images' },
     { href: '/appointment', label: 'Appointments', icon: 'fas fa-calendar-check' },
+    { href: '/gift-card', label: 'Gift Cards', icon: 'fas fa-gift' },
     { href: '/contact', label: 'Contact', icon: 'fas fa-envelope' },
   ];
 

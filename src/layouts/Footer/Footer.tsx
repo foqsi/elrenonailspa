@@ -75,6 +75,12 @@ export default function Footer() {
                 </a>
               </li>
               <li>
+                <a href="/gift-card" className="text-gray-400 hover:text-red-400 transition duration-300 flex items-center">
+                  <i className="fas fa-gift mr-2 text-red-500/60" />
+                  Gift Cards
+                </a>
+              </li>
+              <li>
                 <a href="/contact" className="text-gray-400 hover:text-red-400 transition duration-300 flex items-center">
                   <i className="fas fa-envelope mr-2 text-red-500/60" />
                   Contact

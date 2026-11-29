@@ -9,6 +9,7 @@ import {
   FaImages,
   FaSignOutAlt,
   FaUsers,
+  FaGift,
 } from 'react-icons/fa';
 
 import GalleryUploader from '@/components/admin/GalleryUploader';
@@ -19,9 +20,10 @@ import Throbber from '@/components/Throbber';
 import AppointmentsViewer from '@/components/admin/AppointmentViewer';
 import CategoryEditor from '@/components/admin/CategoryEditor';
 import CustomerEditor from '@/components/admin/CustomerEditor';
+import GiftCardManager from '@/components/admin/GiftCardManager';
 import MessagesPanel from '@/components/admin/MessagesPanel';
 
-type AdminTab = 'gallery' | 'services' | 'promo' | 'customers';
+type AdminTab = 'gallery' | 'services' | 'promo' | 'customers' | 'giftcards';
 type ServicesSubTab = 'services' | 'categories';
 type CustomersSubTab = 'appointments' | 'customers' | 'messages';
 
@@ -57,9 +59,10 @@ const adminTabs: AdminTabConfig[] = [
     description: 'Appointments, customers, and messages',
     icon: FaUsers,
   },
+  { id: 'giftcards', label: 'Gift Cards', description: 'Look up, redeem, and manage gift cards', icon: FaGift },
 ];
 
-const validAdminTabs: AdminTab[] = ['gallery', 'services', 'promo', 'customers'];
+const validAdminTabs: AdminTab[] = ['gallery', 'services', 'promo', 'customers', 'giftcards'];
 
 function isAdminTab(value: string | null): value is AdminTab {
   return value !== null && validAdminTabs.includes(value as AdminTab);
@@ -85,20 +88,43 @@ export default function AdminDashboard() {
   const topRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const isLoggedIn = localStorage.getItem('adminLoggedIn') === 'true';
+  let cancelled = false;
 
-    if (!isLoggedIn) {
-      window.location.href = '/login';
-      return;
+  const checkSession = async () => {
+    try {
+      const response = await fetch('/api/admin/auth', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+
+      if (!response.ok) throw new Error('Session check failed');
+
+      const data = await response.json();
+
+      if (cancelled) return;
+
+      if (!data.authenticated) {
+        window.location.replace('/login');
+        return;
+      }
+
+      setLoggedIn(true);
+
+      const savedTab = localStorage.getItem('adminTab');
+      if (isAdminTab(savedTab)) setActiveTab(savedTab);
+    } catch {
+      if (!cancelled) {
+        window.location.replace('/login');
+      }
     }
+  };
 
-    setLoggedIn(true);
+  void checkSession();
 
-    const savedTab = localStorage.getItem('adminTab');
-    if (isAdminTab(savedTab)) {
-      setActiveTab(savedTab);
-    }
-  }, []);
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -136,10 +162,17 @@ export default function AdminDashboard() {
     scrollToDashboardTop();
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+  try {
+    await fetch('/api/admin/auth', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
+  } finally {
     localStorage.removeItem('adminLoggedIn');
     localStorage.removeItem('adminTab');
-    window.location.href = '/login';
+    window.location.replace('/login');
+    }
   };
 
   const activeTabConfig = adminTabs.find((tab) => tab.id === activeTab);
@@ -170,7 +203,7 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            <div className="hidden md:grid grid-cols-1 gap-3 p-4 md:grid-cols-4 md:p-5">
+            <div className="hidden md:grid grid-cols-1 gap-3 p-4 md:grid-cols-5 md:p-5">
               {adminTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -381,6 +414,7 @@ export default function AdminDashboard() {
                 {customersSubTab === 'messages' && <MessagesPanel />}
               </div>
             )}
+            {activeTab === 'giftcards' && <GiftCardManager />}
           </section>
         </div>
       </main>
@@ -390,6 +424,7 @@ export default function AdminDashboard() {
         className="md:hidden fixed bottom-0 left-0 z-50 w-full border-t border-red-100 bg-white/95 px-4 py-3 shadow-2xl backdrop-blur"
       >
         <div className="mx-auto flex max-w-lg items-center justify-around gap-2">
+          <MobileNavButton label="Gift Cards" icon={FaGift} active={activeTab === 'giftcards'} onClick={() => handleTabChange('giftcards')} />
           <MobileNavButton
             label="Gallery"
             icon={FaImages}
