@@ -93,7 +93,7 @@ export default function GiftCardPurchase() {
             {checkoutError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{checkoutError}</div>}
             {showNotice && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Your gift card details are ready. Secure checkout is not connected yet, so no payment has been taken and no gift card has been issued.</div>}
             <button type="submit" disabled={!validAmount || isSubmitting} className="w-full rounded-lg bg-red-600 px-6 py-4 text-lg font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting ? "Redirecting to secure checkout..." : "Continue to Checkout"}</button>
-            <p className="text-center text-xs text-gray-500">Payments are processed securely by Stripe. Gift card delivery is not enabled yet during testing.</p>
+            <p className="text-center text-xs text-gray-500">Payments are processed securely by Stripe.</p>
           </form>
 
           <aside className="space-y-6 lg:sticky lg:top-32 lg:col-span-2">
