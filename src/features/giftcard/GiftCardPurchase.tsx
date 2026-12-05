@@ -116,7 +116,7 @@ export default function GiftCardPurchase() {
               <h3 className="mb-4 text-lg font-bold text-gray-900">Order Summary</h3>
               <div className="flex justify-between gap-3 text-sm text-gray-600"><span>eGift Card</span><span className="font-semibold text-gray-900">{validAmount ? formatMoney(selectedAmount) : '—'}</span></div>
               <div className="mt-5 flex justify-between border-t border-gray-200 pt-4 text-lg font-bold text-gray-900"><span>Total</span><span className="text-red-600">{validAmount ? formatMoney(selectedAmount) : '—'}</span></div>
-              <p className="mt-4 text-xs leading-5 text-gray-500">Gift card delivery will be enabled after payment verification is connected.</p>
+              <p className="mt-4 text-xs leading-5 text-gray-500">Gift card will be delivered to the recipient's email address.</p>
             </div>
           </aside>
         </div>
