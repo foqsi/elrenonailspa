@@ -74,12 +74,14 @@ export default function Footer() {
                   Gallery
                 </a>
               </li>
+              {/* Gift Cards link hidden from public navigation for now.
               <li>
                 <a href="/gift-card" className="text-gray-400 hover:text-red-400 transition duration-300 flex items-center">
                   <i className="fas fa-gift mr-2 text-red-500/60" />
                   Gift Cards
                 </a>
               </li>
+              */}
               <li>
                 <a href="/contact" className="text-gray-400 hover:text-red-400 transition duration-300 flex items-center">
                   <i className="fas fa-envelope mr-2 text-red-500/60" />

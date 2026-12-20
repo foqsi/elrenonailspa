@@ -134,7 +134,8 @@ function NavLinks({
     { href: '/services', label: 'Services', icon: 'fas fa-spa' },
     { href: '/gallery', label: 'Gallery', icon: 'fas fa-images' },
     { href: '/appointment', label: 'Appointments', icon: 'fas fa-calendar-check' },
-    { href: '/gift-card', label: 'Gift Cards', icon: 'fas fa-gift' },
+    // Gift Cards link hidden from public navigation for now.
+    // { href: '/gift-card', label: 'Gift Cards', icon: 'fas fa-gift' },
     { href: '/contact', label: 'Contact', icon: 'fas fa-envelope' },
   ];
 

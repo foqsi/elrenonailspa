@@ -5,11 +5,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, CreditCard, History, Gift, AlertCircle,
   Camera, X, CheckCircle2, ScanLine, Loader2,
-  RefreshCw,
+  RefreshCw, Mail,
 } from 'lucide-react';
 
 type GiftCardTab = 'lookup' | 'manage';
 type CardStatus = 'active' | 'partial' | 'redeemed' | 'cancelled';
+
+type GiftCardOrder = {
+  recipient_name: string | null;
+  recipient_email: string | null;
+  purchaser_name: string | null;
+  purchaser_email: string | null;
+  message: string | null;
+  email_status: string | null;
+  email_sent_at: string | null;
+};
 
 type GiftCard = {
   id: string;
@@ -18,6 +28,8 @@ type GiftCard = {
   current_balance: number;
   status: CardStatus;
   created_at: string;
+  // Only returned by the lookup endpoint.
+  order?: GiftCardOrder | null;
 };
 
 type Transaction = {
@@ -96,6 +108,16 @@ function statusClass(card: GiftCard) {
   return 'bg-green-100 text-green-700';
 }
 
+function emailStatusLabel(order: GiftCardOrder) {
+  if (order.email_status === 'sent') {
+    return order.email_sent_at
+      ? `Sent ${formatDate(order.email_sent_at)}`
+      : 'Sent';
+  }
+  if (order.email_status === 'sending') return 'Sending / unconfirmed';
+  return 'Not sent';
+}
+
 const inputClass =
   'w-full rounded-lg border border-gray-300 px-4 py-3 ' +
   'text-gray-900 outline-none focus:ring-2 ' +
@@ -146,8 +168,16 @@ export default function GiftCardManager() {
     idempotencyKey: string;
   } | null>(null);
 
+  const [resendOpen, setResendOpen] = useState(false);
+  const [resendEmail, setResendEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendError, setResendError] = useState('');
+  // Reused across retries of the same resend, so it never sends twice.
+  const resendRequestIdRef = useRef<string | null>(null);
+
   const resetLookup = useCallback(() => {
     if (pendingRedemptionRef.current) return;
+    setResendOpen(false);
     setGiftCard(null);
     setError('');
     setMessage('');
@@ -496,6 +526,66 @@ export default function GiftCardManager() {
   }
 };
 
+  // RESEND TO A DIFFERENT EMAIL
+  const openResend = () => {
+    if (!giftCard?.order) return;
+    setResendEmail(giftCard.order.recipient_email ?? '');
+    setResendError('');
+    resendRequestIdRef.current = crypto.randomUUID();
+    setResendOpen(true);
+  };
+
+  const confirmResend = async () => {
+    if (!giftCard || resending) return;
+
+    const email = resendEmail.trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setResendError('Enter a valid email address.');
+      return;
+    }
+
+    const cardId = giftCard.id;
+    const requestId =
+      resendRequestIdRef.current ?? crypto.randomUUID();
+    resendRequestIdRef.current = requestId;
+
+    setResending(true);
+    setResendError('');
+
+    try {
+      const response = await fetch('/api/admin/gift-cards/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ giftCardId: cardId, email, requestId }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Unable to resend the email.');
+      }
+
+      setGiftCard((current) =>
+        current && current.id === cardId
+          ? { ...current, order: data.order }
+          : current
+      );
+      setManagement(null);
+      setResendOpen(false);
+      resendRequestIdRef.current = null;
+      setError('');
+      setMessage(`Gift card email resent to ${email}.`);
+    } catch (err) {
+      setResendError(
+        err instanceof Error ? err.message : 'Unable to resend the email.'
+      );
+    } finally {
+      setResending(false);
+    }
+  };
+
   const filteredCards = (management?.giftCards ?? []).filter(
     (card) => {
       const matchesSearch = card.code
@@ -696,6 +786,77 @@ export default function GiftCardManager() {
                     {formatMoney(giftCard.current_balance)}
                   </p>
                 </div>
+              </div>
+
+              <div className="mt-6 border-t pt-5">
+                <h4 className="text-lg font-semibold text-gray-900 mb-4">
+                  Delivery Details
+                </h4>
+
+                {giftCard.order ? (
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <div className="rounded-lg bg-gray-50 p-4 sm:col-span-2">
+                      <dt className="text-gray-500">Sent To</dt>
+                      <dd className="font-semibold text-gray-900 break-all">
+                        {giftCard.order.recipient_email || '—'}
+                      </dd>
+                      {giftCard.order.recipient_name && (
+                        <dd className="text-gray-600">
+                          {giftCard.order.recipient_name}
+                        </dd>
+                      )}
+                    </div>
+
+                    <div className="rounded-lg bg-gray-50 p-4">
+                      <dt className="text-gray-500">Purchased By</dt>
+                      <dd className="font-semibold text-gray-900">
+                        {giftCard.order.purchaser_name || '—'}
+                      </dd>
+                      {giftCard.order.purchaser_email && (
+                        <dd className="text-gray-600 break-all">
+                          {giftCard.order.purchaser_email}
+                        </dd>
+                      )}
+                    </div>
+
+                    <div className="rounded-lg bg-gray-50 p-4">
+                      <dt className="text-gray-500">Email Delivery</dt>
+                      <dd className="font-semibold text-gray-900">
+                        {emailStatusLabel(giftCard.order)}
+                      </dd>
+                      <dd className="text-gray-600">
+                        Issued {formatDate(giftCard.created_at)}
+                      </dd>
+                    </div>
+
+                    {giftCard.order.message && (
+                      <div className="rounded-lg bg-gray-50 p-4 sm:col-span-2">
+                        <dt className="text-gray-500">Gift Message</dt>
+                        <dd className="text-gray-900 whitespace-pre-wrap break-words">
+                          {giftCard.order.message}
+                        </dd>
+                      </div>
+                    )}
+
+                    {giftCard.status !== 'cancelled' && (
+                      <div className="sm:col-span-2">
+                        <button
+                          type="button"
+                          onClick={openResend}
+                          disabled={redeeming || pendingRetry}
+                          className={`${buttonClass} w-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50`}
+                        >
+                          <Mail size={18} /> Resend to a Different Email
+                        </button>
+                      </div>
+                    )}
+                  </dl>
+                ) : (
+                  <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+                    No purchase record is linked to this gift card.
+                    Issued {formatDate(giftCard.created_at)}.
+                  </p>
+                )}
               </div>
 
               {giftCard.status === 'cancelled' && (
@@ -1037,6 +1198,123 @@ export default function GiftCardManager() {
 
             <p className="mt-4 text-center text-xs text-gray-500">
               This action will deduct money from the gift card.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* RESEND GIFT CARD EMAIL */}
+      {resendOpen && giftCard?.order && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resend-title"
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <div className="text-center mb-6">
+              <div className="flex justify-center mb-3">
+                <Mail className="h-10 w-10 text-red-600" />
+              </div>
+              <h3 id="resend-title" className="text-xl font-bold text-gray-900">
+                Resend Gift Card Email
+              </h3>
+              <p className="mt-2 text-sm text-gray-500">
+                Sends the same gift card email, code, and QR code to a new
+                address, and updates the recipient on file.
+              </p>
+            </div>
+
+            <div className="space-y-3 rounded-lg bg-gray-50 p-4 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="text-gray-500">Gift Card</span>
+                <span className="font-medium text-gray-900 break-all text-right">
+                  {giftCard.code}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-gray-500">Currently Sent To</span>
+                <span className="font-medium text-gray-900 break-all text-right">
+                  {giftCard.order.recipient_email || '—'}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <label htmlFor="resend-email" className="block text-sm font-medium mb-2">
+                New Recipient Email
+              </label>
+              <input
+                id="resend-email"
+                type="email"
+                value={resendEmail}
+                maxLength={254}
+                disabled={resending}
+                onChange={(e) => {
+                  setResendEmail(e.target.value);
+                  setResendError('');
+                  // A different address is a new send.
+                  resendRequestIdRef.current = crypto.randomUUID();
+                }}
+                placeholder="their@email.com"
+                className={inputClass}
+              />
+              {giftCard.order.purchaser_email &&
+                giftCard.order.purchaser_email !== resendEmail.trim() && (
+                <button
+                  type="button"
+                  disabled={resending}
+                  onClick={() => {
+                    setResendEmail(giftCard.order?.purchaser_email ?? '');
+                    setResendError('');
+                    resendRequestIdRef.current = crypto.randomUUID();
+                  }}
+                  className="mt-2 text-sm text-red-600 hover:underline disabled:opacity-50"
+                >
+                  Use purchaser email ({giftCard.order.purchaser_email})
+                </button>
+              )}
+            </div>
+
+            {resendError && (
+              <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {resendError}
+              </div>
+            )}
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                disabled={resending}
+                onClick={() => setResendOpen(false)}
+                className="flex-1 rounded-lg border border-gray-300 py-3 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  resending ||
+                  !resendEmail.trim() ||
+                  resendEmail.trim().toLowerCase() ===
+                    (giftCard.order.recipient_email ?? '').toLowerCase()
+                }
+                onClick={() => void confirmResend()}
+                className="flex-1 rounded-lg bg-red-600 py-3 font-medium text-white hover:bg-red-700 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {resending ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Sending
+                  </>
+                ) : (
+                  'Send Email'
+                )}
+              </button>
+            </div>
+
+            <p className="mt-4 text-center text-xs text-gray-500">
+              The original email can&apos;t be recalled. The same code stays valid.
             </p>
           </div>
         </div>
